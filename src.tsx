@@ -1,4 +1,4 @@
-/// <reference types="vite/client" />
+import { browserMode, netlifyBuild, request, staticDemo } from "./api";
 import Tour from "./Tour";
 import { pageTips } from "./GuideSteps";
 import Fusion from "./Fusion";
@@ -87,9 +87,8 @@ const keys = Object.keys(names);
 const pct = (a: number, b: number) =>
   b ? ((100 * a) / b).toFixed(1) + "%" : "—";
 const clock = (s: string) => s.slice(0, 19).replace("T", " ");
-const staticDemo = import.meta.env.MODE === "static";
 const get = async (url: string) => {
-  const r = await fetch(url);
+  const r = await request(url);
   if (!r.headers.get("content-type")?.includes("application/json")) {
     throw Error(
       `Expected JSON from ${url} (HTTP ${r.status}). Check the deployment configuration.`,
@@ -143,13 +142,15 @@ function App() {
     }
   }
   async function load(k: string) {
-    let d = await get(staticDemo ? "/demo.json" : "/api/data/" + k);
+    let d = await get(
+      netlifyBuild && k === "demo" ? "/demo.json" : "/api/data/" + k,
+    );
     set(d);
     pick(
       d.parts.find((a: Part) => a.status === "Reject")?.part || d.parts[0].part,
     );
     key(k);
-    if (!staticDemo) localStorage.dataset = k;
+    if (!staticDemo && !browserMode) localStorage.dataset = k;
     range(0);
     query("");
     select("All");
@@ -160,7 +161,9 @@ function App() {
     show(false);
   }
   useEffect(() => {
-    task(() => load(staticDemo ? "demo" : localStorage.dataset || "demo"));
+    task(() =>
+      load(staticDemo || browserMode ? "demo" : localStorage.dataset || "demo"),
+    );
   }, []);
   useEffect(() => {
     if (!play) return;
@@ -835,7 +838,7 @@ function App() {
               ? "Static demo"
               : dataset === "demo"
                 ? "Demo mode"
-                : "Local data"}
+                : "Imported data"}
           </small>
           <button
             className="guideButton"
@@ -889,7 +892,13 @@ function App() {
               page !== 5 && selector
             )}
           </div>
-          {busy && <p role="status">Processing records…</p>}
+          {busy && (
+            <p role="status">
+              {browserMode
+                ? "Running in this tab… The first run downloads the analysis engine."
+                : "Processing records…"}
+            </p>
+          )}
           {err && !modal && <p className="red">{err}</p>}
           {page === 0 ? (
             overview

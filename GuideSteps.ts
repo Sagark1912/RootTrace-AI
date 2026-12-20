@@ -500,7 +500,7 @@ export const imports: Tip[][] = [
     [
       ".fusion .drop",
       "Prepare the files",
-      "Use CSV with a header or JSON with one flat object per row. Keep IDs such as 0012 as text so the zeros survive.",
+      "Use CSV or single-sheet XLSX with a header, or JSON with one flat object per row. Keep IDs such as 0012 as text so the zeros survive.",
     ],
     [
       ".fusion .drop",

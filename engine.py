@@ -1,8 +1,6 @@
 import json, random, math, io, time, csv as csv_reader
 from datetime import datetime, timezone, timedelta
-import pandas as pd
 import networkx as nx
-from sklearn.ensemble import IsolationForest
 
 STAGES = ['Material','Heat','CNC','Assembly','Inspection']
 # stage, nominal, allowed +/- , units, inspection, minutes
@@ -50,7 +48,9 @@ def generate(seed=42,n=1200,case=None):
                         time=(end-timedelta(minutes=[110,90,17,7,0][j])).isoformat(),machine=f'{STAGES[j]}-0{1+hour%3}',ambient=round(rng.uniform(20,24),1),**extra))
     return rows
 
-def parse(raw,csv):
+def parse(raw,csv,*,normalized_utc=False):
+    if not normalized_utc:
+        import pandas as pd
     data=raw.decode('utf-8-sig')
     if csv:
         try:
@@ -83,7 +83,11 @@ def parse(raw,csv):
         if s not in STAGES or a['id'] in seen or (p,s) in seen or batches.setdefault(p,a['batch'])!=a['batch']:
             raise ValueError(f'Row {i}: duplicate ID/stage, unknown stage or conflicting batch')
         seen.update([a['id'],(p,s)])
-        a['time']=pd.to_datetime(a['time'],utc=True,errors='raise').isoformat()
+        if normalized_utc:
+            if datetime.fromisoformat(a['time']).utcoffset()!=timedelta(0):
+                raise ValueError('Expected normalized UTC time')
+        else:
+            a['time']=pd.to_datetime(a['time'],utc=True,errors='raise').isoformat()
         if a['time']=='NaT': raise ValueError('Invalid timestamp')
         out.append(a)
     return out
@@ -111,7 +115,7 @@ def challenge(p,k,history):
     return [h for h in history if h['status']=='Pass' and k in h['flags'] and source.get(field)
             and h['records'][source['stage']].get(field)==source[field]]
 
-def historical_scores(parts):
+def historical_scores(parts, scorer=None):
     # Freeze a reference cohort. Never score its members or concurrent records.
     train = []
     for p in parts:
@@ -126,6 +130,9 @@ def historical_scores(parts):
             if datetime.fromisoformat(p['time'])>cutoff and len(p['valid'])==len(KEYS)}
     if not test:
         return {}
+    if scorer:
+        return dict(zip(test, scorer(train, list(test.values())), strict=True))
+    from sklearn.ensemble import IsolationForest
     model=IsolationForest(random_state=12,n_estimators=48).fit(train)
     return dict(zip(test,model.decision_function(list(test.values())).round(4).tolist()))
 
@@ -153,11 +160,11 @@ def priority(p,k,severity,counts,passed,directional):
         alignment=direction*shift_sum/(support+8)
     return min(4,severity)+lift+agreement+alignment-min(.35,passed*.04)
 
-def analyze(rows, *, legacy=False):
+def analyze(rows, *, legacy=False, anomaly_scores=True, scorer=None):
     grouped={}
     for r in rows: grouped.setdefault(r['part'],[]).append(r)
     parts=sorted([passport(g) for g in grouped.values()],key=lambda p:datetime.fromisoformat(p['time']))
-    scores=historical_scores(parts)
+    scores=historical_scores(parts, scorer) if anomaly_scores else {}
     moments={k:[0,0.,0.] for k in KEYS}
     history=[]
     counts={k:[0,0,0,0] for k in KEYS}
@@ -232,4 +239,5 @@ def evaluate():
 
 if __name__=='__main__':
     with open('production.json','w') as f: json.dump(generate(),f)
+    import pandas as pd
     pd.DataFrame(generate()[:50]).to_csv('sample.csv',index=False)

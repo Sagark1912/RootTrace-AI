@@ -68,6 +68,7 @@ export default function Evaluation({
                 First seed{" "}
                 <input
                   aria-label="First seed"
+                  disabled={busy}
                   type="number"
                   style={{ width: 120 }}
                   required
@@ -79,6 +80,7 @@ export default function Evaluation({
               </label>
               <button
                 type="button"
+                disabled={busy}
                 onClick={() =>
                   setSeed(String(Math.floor(Math.random() * 2147483647)))
                 }
@@ -97,10 +99,12 @@ export default function Evaluation({
           Both engines see identical production events. Fault labels stay hidden
           until scoring. The mixed trial uses three consecutive seeds, noisy
           readings, missing evidence, broken timelines and competing deviations.
-          The original trial uses fixed records.
+          The original trial uses fixed records. Evaluations use synthetic
+          faults with known causes, independent of your imported production
+          data.
         </p>
       </section>
-      {pair && result && (
+      {!busy && pair && result && (
         <>
           <div className="tools">
             <button

@@ -86,7 +86,8 @@ def original():
 
 def predict(rows,legacy):
     start=time.perf_counter()
-    parts=analyze(rows,legacy=legacy)['parts']
+    # Isolation Forest is a dashboard diagnostic only. It never enters the rankings.
+    parts=analyze(rows,legacy=legacy,anomaly_scores=False)['parts']
     return {p['part']:p for p in parts}, (time.perf_counter()-start)*1000
 
 

@@ -1,15 +1,28 @@
 import os, json, sqlite3, uuid
 from functools import lru_cache
 from fastapi import FastAPI, HTTPException, UploadFile, Query, Form
+from fastapi.middleware.cors import CORSMiddleware
 from pathlib import Path
-import csv
-import fusion
+from imports import combine_files
 from benchmark import benchmark
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import Response
 from engine import generate, parse, analyze, evaluate
 
 app=FastAPI()
+frontend = os.getenv("FRONTEND_ORIGIN", "").strip().rstrip("/")
+if frontend:
+    if frontend == "*":
+        raise ValueError("Use the exact frontend origin")
+    app.add_middleware(
+        CORSMiddleware, allow_origins=[frontend],
+        allow_methods=["GET", "POST"], allow_headers=["Content-Type"],
+    )
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
 db=os.getenv('ROOTTRACE_DB','roottrace.db')
 with sqlite3.connect(db) as conn:
     conn.execute('CREATE TABLE IF NOT EXISTS datasets(id TEXT PRIMARY KEY, data TEXT)')
@@ -58,32 +71,15 @@ def combine(step:str, files:list[UploadFile], config:str=Form("{}")):
     if not 1<=len(files)<=12:
         raise HTTPException(400,"Choose up to 12 files")
     try:
-        sources=[]
-        remaining=8000000
-        for file in files:
-            name=file.filename
-            if not name or len(name)>200 or any(s[0]==name for s in sources):
-                raise ValueError("Choose distinct source file names under 201 characters")
-            raw=file.file.read(remaining+1)
-            remaining-=len(raw)
-            if remaining<0: raise ValueError("Files exceed 8 MB combined")
-            try:
-                rows,columns=fusion.read_file(name,raw)
-            except (ValueError,csv.Error) as exc:
-                raise ValueError(f"{name} · {exc}") from exc
-            sources.append((name,rows,columns))
-        if sum(len(s[1]) for s in sources)>15000:
-            raise ValueError("Maximum 15,000 source records")
-        if step=="inspect":
-            return dict(sources=[fusion.describe(*s) for s in sources],
-                        stages=fusion.STAGE_FIELDS,common=fusion.COMMON,units=fusion.UNITS)
-        settings=json.loads(config)
-        preview,combined=fusion.reconcile(sources,settings["sources"],settings["edits"])
-        if step=="preview": return preview
-        if preview["issues"] or preview["digest"]!=settings.get("digest"):
-            raise ValueError("Resolve conflicts and preview the current files before importing")
-        if (preview["gaps"] or preview["excluded"]) and settings.get("accept") is not True:
-            raise ValueError("Acknowledge incomplete or excluded records before importing")
+        def inputs():
+            remaining = 8_000_000
+            for file in files:
+                raw = file.file.read(remaining + 1)
+                yield file.filename, raw
+                remaining -= len(raw)
+        combined = combine_files(step, inputs(), config)
+        if step != "commit":
+            return combined
         analyze(combined)
         return save(combined)
     except (ValueError,TypeError,KeyError,OverflowError,RecursionError,AttributeError) as exc:

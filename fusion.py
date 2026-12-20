@@ -68,7 +68,45 @@ def unique_object(pairs):
     return obj
 
 
+def excel_csv(raw):
+    from zipfile import ZipFile
+    from openpyxl import load_workbook
+    try:
+        with ZipFile(io.BytesIO(raw)) as archive:
+            if sum(f.file_size for f in archive.infolist()) > 32_000_000:
+                raise ValueError("Expanded workbook exceeds 32 MB")
+        book = load_workbook(io.BytesIO(raw), read_only=True, keep_links=False)
+        try:
+            if len(book.worksheets) != 1:
+                raise ValueError("Export each worksheet as a separate file")
+            sheet = book.worksheets[0]
+            if (sheet.max_column or 0) > 120 or (sheet.max_row or 0) > 15001:
+                raise ValueError("Maximum 120 columns and 15,000 records")
+            out = io.StringIO(newline="")
+            writer = csv.writer(out)
+            for index, row in enumerate(sheet.rows):
+                if len(row) > 120 or index > 15000:
+                    raise ValueError("Maximum 120 columns and 15,000 records")
+                if any(cell.data_type in ("f", "e") for cell in row):
+                    raise ValueError("Replace formulas and errors with values before importing")
+                values = [c.value.isoformat() if isinstance(c.value, datetime) else c.value for c in row]
+                if any(v is not None for v in values):
+                    writer.writerow(values)
+                if out.tell() > 8_000_000:
+                    raise ValueError("Expanded sheet exceeds 8 MB")
+            return out.getvalue().encode("utf-8")
+        finally:
+            book.close()
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("Choose a valid, unencrypted XLSX workbook") from exc
+
+
 def read_file(name, raw):
+    if name.lower().endswith(".xlsx"):
+        raw = excel_csv(raw)
+        name = name[:-5] + ".csv"
     data = raw.decode("utf-8-sig")
     if name.lower().endswith(".csv"):
         reader = csv.reader(io.StringIO(data), strict=True)
@@ -80,7 +118,7 @@ def read_file(name, raw):
         rows = json.loads(data, object_pairs_hook=unique_object,
                           parse_constant=lambda _: (_ for _ in ()).throw(ValueError("Invalid number")))
     else:
-        raise ValueError("Use CSV or JSON files")
+        raise ValueError("Use CSV, XLSX or JSON files")
     if not isinstance(rows,list) or not rows or len(rows)>15000:
         raise ValueError("Expected 1 to 15,000 data rows")
     columns = {}
@@ -263,7 +301,7 @@ def reconcile(sources, configs, edits):
         # Validate normalized rows with the same schema as the existing importer.
         # Source IDs are stage-local and batch certificates may be shared.
         parse(json.dumps([{**{k:v for k,v in r.items() if k in FIELDS},"id":str(i)}
-                          for i,r in enumerate(combined)]).encode(),False)
+                          for i,r in enumerate(combined)]).encode(),False,normalized_utc=True)
         for card in cards:
             p=passport([dict(entries_by_key["values"],part=card["part"])
                         for entries_by_key in groups[card["part"]].values()])

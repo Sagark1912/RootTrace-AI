@@ -1,4 +1,5 @@
 import Tour from "./Tour";
+import { browserMode, netlifyBuild, request } from "./api";
 import { imports } from "./GuideSteps";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -94,7 +95,7 @@ function downloadFile(file: File) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 const exampleFiles = async () => {
-  const response = await fetch("/api/examples");
+  const response = await request("/api/examples");
   if (!response.ok) throw Error("Examples unavailable");
   const data = await response.json();
   if (!data.length) throw Error("Example files are missing");
@@ -178,7 +179,10 @@ export default function Fusion({
         accept,
       }),
     );
-    const res = await fetch("/api/fusion/" + action, { method: "POST", body });
+    const res = await request("/api/fusion/" + action, {
+      method: "POST",
+      body,
+    });
     if (!res.ok) {
       const detail = await res.json().catch(() => ({}));
       throw Error(
@@ -294,18 +298,33 @@ export default function Fusion({
         {step === 0 ? (
           <>
             <h2>Connect your production records</h2>
+            {browserMode ? (
+              <p>
+                Files are analyzed in this tab. Refreshing clears the imported
+                dataset. For Excel, use one sheet per file and replace formulas
+                with values.
+              </p>
+            ) : (
+              netlifyBuild && (
+                <p className="amber">
+                  Public demo. Use synthetic files only. Files are sent to the
+                  hosted API for processing. Saved datasets can disappear when
+                  the service restarts.
+                </p>
+              )
+            )}
             <p>
               Add supplier, furnace, CNC, assembly and inspection exports
               together or one at a time. A single combined file also works.
             </p>
             <label className="drop">
               <Upload />
-              <b>Choose CSV or JSON files</b>
+              <b>Choose CSV, XLSX or JSON files</b>
               <small>Up to 12 files · 8 MB total · 15,000 records</small>
               <input
                 type="file"
                 multiple
-                accept=".csv,.json"
+                accept=".csv,.xlsx,.json"
                 disabled={busy}
                 onChange={(e) => {
                   if (e.target.files?.length)
@@ -734,7 +753,11 @@ export default function Fusion({
       )}
       <div className="actions">
         {busy ? (
-          <span role="status">Processing files…</span>
+          <span role="status">
+            {browserMode
+              ? "Processing in this tab… The first import downloads the analysis engine."
+              : "Processing files…"}
+          </span>
         ) : editing ? (
           <>
             <button onClick={() => edit(undefined)}>Cancel edit</button>
