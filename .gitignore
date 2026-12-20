@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-static/
 *.db*
 __pycache__/
 .pytest_cache/

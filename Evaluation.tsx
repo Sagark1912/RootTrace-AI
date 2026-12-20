@@ -20,10 +20,12 @@ const measures = [
   ["All causes in top 3", "allFound", "multi"],
 ];
 export default function Evaluation({
+  staticDemo,
   result,
   busy,
   start,
 }: {
+  staticDemo: boolean;
   result?: Run;
   busy: boolean;
   start: (seed: number) => void;
@@ -46,40 +48,52 @@ export default function Evaluation({
       <section>
         <header>
           <h2>Blind investigation lab</h2>
-          <form
-            className="tools"
-            onSubmit={(e) => {
-              e.preventDefault();
-              start(Number(seed));
-            }}
-          >
-            <label>
-              First seed{" "}
-              <input
-                aria-label="First seed"
-                type="number"
-                style={{ width: 120 }}
-                required
-                min={0}
-                max={2147483647}
-                value={seed}
-                onChange={(e) => setSeed(e.target.value)}
-              />
-            </label>
+          {staticDemo ? (
             <button
-              type="button"
-              onClick={() =>
-                setSeed(String(Math.floor(Math.random() * 2147483647)))
-              }
+              disabled={busy}
+              className="primary"
+              onClick={() => start(Number(seed))}
             >
-              Randomize
+              View saved results
             </button>
-            <button className="primary" disabled={busy}>
-              Run evaluation
-            </button>
-          </form>
+          ) : (
+            <form
+              className="tools"
+              onSubmit={(e) => {
+                e.preventDefault();
+                start(Number(seed));
+              }}
+            >
+              <label>
+                First seed{" "}
+                <input
+                  aria-label="First seed"
+                  type="number"
+                  style={{ width: 120 }}
+                  required
+                  min={0}
+                  max={2147483647}
+                  value={seed}
+                  onChange={(e) => setSeed(e.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  setSeed(String(Math.floor(Math.random() * 2147483647)))
+                }
+              >
+                Randomize
+              </button>
+              <button className="primary" disabled={busy}>
+                Run evaluation
+              </button>
+            </form>
+          )}
         </header>
         <p>
+          {staticDemo &&
+            "This demo shows synthetic results calculated during the build. File imports and new trials require the FastAPI server. "}
           Both engines see identical production events. Fault labels stay hidden
           until scoring. The mixed trial uses three consecutive seeds, noisy
           readings, missing evidence, broken timelines and competing deviations.

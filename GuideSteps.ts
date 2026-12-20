@@ -209,6 +209,11 @@ export function pageTips(page: number, c: Context): Tip[] {
       ],
 
       [
+        ".top button.link",
+        "Review the demo results",
+        "Choose Evaluation and then View saved results to inspect the synthetic trials. The server edition supports file imports and new trials.",
+      ],
+      [
         ".top .primary",
         "Practice with your own files",
         "Choose Import data, then Use example files to try five sample exports. Each import screen has a Help button for the next steps.",

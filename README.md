@@ -159,6 +159,14 @@ A separate ten-seed replication without retuning yielded 2947/3600 (81.9%) top-1
 
 ## Deployment and limitations
 
+### Netlify static demo
+
+Use the repository root as the base. The included netlify.toml runs `npm run build:netlify` and publishes only `dist-static`. Python 3.12 is selected by runtime.txt. The build generates demo.json and benchmark.json from synthetic events without opening SQLite. The browser reads these files directly. Investigations, evidence, scenario simulation and reports work without a running server. The saved evaluation is labeled as such. Uploads and new benchmark runs require the full server below.
+
+To test locally after installing dependencies, run `npm run build:netlify`, then `npm run preview:netlify`. In another terminal run `python check_netlify.py` with Playwright and Edge. For a manual static deploy, publish the contents of dist-static only. Do not publish the repository or database.
+
+### Full application
+
 Build with npm ci and npm run build on the deployment host or in CI. Ship dist, main.py, engine.py, benchmark.py, fusion.py, examples/ and requirements.txt. Install Python dependencies and run the single-worker Uvicorn command above under a service manager from the release directory. Set ROOTTRACE_DB in the process environment to an absolute persistent writable SQLite path before launch. See .env.example for the default. No automatic .env loader is required. Back up the database before upgrades. Bind to loopback for demonstrations.
 
 This prototype has no authentication, tenant isolation, upload retention policy or signed audit trail. Keep it private. Before network deployment add an authenticated TLS reverse proxy, request limits, backups and access controls. Uploaded snapshots persist in SQLite. Confirmation notes stay in browser local storage on that origin. There is no live machine connection, automatic intervention, independent metrology model or validated prediction of savings.

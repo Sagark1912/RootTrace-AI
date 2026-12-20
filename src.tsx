@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import Tour from "./Tour";
 import { pageTips } from "./GuideSteps";
 import Fusion from "./Fusion";
@@ -86,8 +87,14 @@ const keys = Object.keys(names);
 const pct = (a: number, b: number) =>
   b ? ((100 * a) / b).toFixed(1) + "%" : "—";
 const clock = (s: string) => s.slice(0, 19).replace("T", " ");
-const get = async (url: string, options?: any) => {
-  let r = await fetch("/api/" + url, options);
+const staticDemo = import.meta.env.MODE === "static";
+const get = async (url: string) => {
+  const r = await fetch(url);
+  if (!r.headers.get("content-type")?.includes("application/json")) {
+    throw Error(
+      `Expected JSON from ${url} (HTTP ${r.status}). Check the deployment configuration.`,
+    );
+  }
   if (!r.ok) throw Error((await r.json()).detail || r.statusText);
   return r.json();
 };
@@ -136,13 +143,13 @@ function App() {
     }
   }
   async function load(k: string) {
-    let d = await get("data/" + k);
+    let d = await get(staticDemo ? "/demo.json" : "/api/data/" + k);
     set(d);
     pick(
       d.parts.find((a: Part) => a.status === "Reject")?.part || d.parts[0].part,
     );
     key(k);
-    localStorage.dataset = k;
+    if (!staticDemo) localStorage.dataset = k;
     range(0);
     query("");
     select("All");
@@ -153,7 +160,7 @@ function App() {
     show(false);
   }
   useEffect(() => {
-    task(() => load(localStorage.dataset || "demo"));
+    task(() => load(staticDemo ? "demo" : localStorage.dataset || "demo"));
   }, []);
   useEffect(() => {
     if (!play) return;
@@ -768,10 +775,17 @@ function App() {
   );
   const evaluation = (
     <Evaluation
+      staticDemo={staticDemo}
       result={evals}
       busy={busy}
       start={(seed) =>
-        task(async () => metrics(await get("benchmark?seed=" + seed)))
+        task(async () =>
+          metrics(
+            await get(
+              staticDemo ? "/benchmark.json" : "/api/benchmark?seed=" + seed,
+            ),
+          ),
+        )
       }
     />
   );
@@ -817,7 +831,11 @@ function App() {
           {dataset === "demo" ? "Production line 01" : "Imported records"}
           <div className="grow" />
           <small className="badge">
-            {dataset === "demo" ? "Demo mode" : "Local data"}
+            {staticDemo
+              ? "Static demo"
+              : dataset === "demo"
+                ? "Demo mode"
+                : "Local data"}
           </small>
           <button
             className="guideButton"
@@ -830,16 +848,22 @@ function App() {
             <CircleHelp />
             <span>Help &amp; guide</span>
           </button>
-          <button
-            className="primary"
-            onClick={() => {
-              error("");
-              show(true);
-            }}
-          >
-            <Upload />
-            Import data
-          </button>
+          {staticDemo ? (
+            <button className="link" onClick={() => nav(5)}>
+              Evaluation <ArrowUpRight />
+            </button>
+          ) : (
+            <button
+              className="primary"
+              onClick={() => {
+                error("");
+                show(true);
+              }}
+            >
+              <Upload />
+              Import data
+            </button>
+          )}
         </div>
         <div className="body">
           <div className="title">
