@@ -1,0 +1,4 @@
+event_id,serial,lot,tool_id,wear_um,spindle_rpm,timestamp
+C-01,AX-101,L-71,T-5,210,3010,2026-06-18T08:30:00Z
+C-02,AX-102,L-71,T-5,425,2980,2026-06-18T08:32:00Z
+C-03,AX-103,L-71,T-5,246,2990,2026-06-18T08:34:00Z

@@ -1,0 +1,5 @@
+[
+ {"id":"Q-01","part":"AX-101","batch":"L-71","diameter":25.01,"reference":25.008,"tolerance":0.1,"gauge":"Vision","time":"2026-06-18T09:00:00Z"},
+ {"id":"Q-02","part":"AX-102","batch":"L-71","diameter":25.15,"reference":25.151,"tolerance":0.1,"gauge":"Vision","time":"2026-06-18T09:02:00Z"},
+ {"id":"Q-03","part":"AX-103","batch":"L-71","diameter":25.13,"reference":25.005,"tolerance":0.1,"gauge":"Vision","time":"2026-06-18T09:04:00Z"}
+]

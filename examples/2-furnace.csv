@@ -1,0 +1,2 @@
+log_id,lot,temperature_f,duration_seconds,furnace_id,timestamp
+HEAT-11,L-71,1562,3600,F-02,2026-06-18T07:00:00Z
